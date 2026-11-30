@@ -18,6 +18,10 @@ from services.validaciones import (
     validar_ine,
     validar_correo,
 )
+from flask import (
+    Blueprint, render_template, request, redirect,
+    url_for, flash, session, abort, jsonify,
+)
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -125,6 +129,37 @@ def panel_admin():
                     ORDER BY tutor_id DESC
                 """)
                 tutores = cursor.fetchall()
+                                # Últimos movimientos de asistencia NFC
+                cursor.execute("""
+                    SELECT
+                        s.asistencia_id,
+                        a.alumno_matricula,
+                        a.alumno_nombre,
+                        s.asistencia_tipo,
+                        s.asistencia_fechahora,
+                        s.asistencia_metodo,
+                        s.asistencia_dispositivo
+                    FROM asistencias s
+                    INNER JOIN alumnos a
+                        ON s.alumno_id = a.alumno_id
+                    ORDER BY s.asistencia_fechahora DESC
+                    LIMIT 100
+                """)
+                asistencias = cursor.fetchall()
+
+                # Resumen de entradas y salidas del día
+                cursor.execute("""
+                    SELECT
+                        COUNT(*) FILTER (
+                            WHERE LOWER(asistencia_tipo) = 'entrada'
+                        ) AS entradas_hoy,
+                        COUNT(*) FILTER (
+                            WHERE LOWER(asistencia_tipo) = 'salida'
+                        ) AS salidas_hoy
+                    FROM asistencias
+                    WHERE asistencia_fechahora::date = CURRENT_DATE
+                """)
+                resumen_asistencias = cursor.fetchone()
 
         return render_template(
             "admin.html",
@@ -133,13 +168,71 @@ def panel_admin():
             tutores_vinculados=tutores_vinculados,
             alumnos_activos=alumnos_activos,
             alumnos=alumnos,
-            tutores=tutores
+            tutores=tutores,
+            asistencias=asistencias,
+            entradas_hoy=resumen_asistencias["entradas_hoy"],
+            salidas_hoy=resumen_asistencias["salidas_hoy"],
         )
 
     except Exception as error:
         print("ERROR EN PANEL ADMINISTRADOR:", repr(error))
         traceback.print_exc()
         return "Ocurrió un error al cargar el panel administrador.", 500
+@admin_bp.route("/admin/asistencias/recientes")
+def asistencias_recientes():
+    try:
+        with ConexionDB.conectar() as conexion:
+            with conexion.cursor(row_factory=dict_row) as cursor:
+
+                cursor.execute("""
+                    SELECT
+                        s.asistencia_id,
+                        a.alumno_matricula,
+                        a.alumno_nombre,
+                        s.asistencia_tipo,
+                        s.asistencia_fechahora,
+                        s.asistencia_metodo,
+                        s.asistencia_dispositivo
+                    FROM asistencias s
+                    INNER JOIN alumnos a
+                        ON s.alumno_id = a.alumno_id
+                    ORDER BY s.asistencia_fechahora DESC
+                    LIMIT 100
+                """)
+
+                asistencias = cursor.fetchall()
+
+                cursor.execute("""
+                    SELECT
+                        COUNT(*) FILTER (
+                            WHERE LOWER(asistencia_tipo) = 'entrada'
+                        ) AS entradas_hoy,
+                        COUNT(*) FILTER (
+                            WHERE LOWER(asistencia_tipo) = 'salida'
+                        ) AS salidas_hoy
+                    FROM asistencias
+                    WHERE asistencia_fechahora::date = CURRENT_DATE
+                """)
+
+                resumen = cursor.fetchone()
+
+        for asistencia in asistencias:
+            asistencia["asistencia_fechahora"] = (
+                asistencia["asistencia_fechahora"].isoformat()
+                if asistencia["asistencia_fechahora"]
+                else None
+            )
+
+        return jsonify({
+            "asistencias": asistencias,
+            "entradas_hoy": resumen["entradas_hoy"],
+            "salidas_hoy": resumen["salidas_hoy"]
+        })
+
+    except Exception as error:
+        print("ERROR AL CONSULTAR ASISTENCIAS:", repr(error))
+        traceback.print_exc()
+        return jsonify({"error": "No se pudieron consultar las asistencias."}), 500
 
 # EDITAR ALUMNO
 @admin_bp.route("/admin/alumno/<int:alumno_id>/editar", methods=["POST"])

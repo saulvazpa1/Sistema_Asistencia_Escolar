@@ -208,21 +208,131 @@ def stamp() -> str:
     return time.strftime("%H:%M:%S")
 
 
+def build_notification_callback(engine, point_id: str):
+    """Envía y registra la notificación sin afectar la asistencia."""
+
+    from datetime import datetime
+
+    from sqlalchemy import insert, select
+
+    from db import load_notification_tables
+    from telegram_notifier import TelegramNotifier
+
+    tables = load_notification_tables(engine)
+    at = tables.alumnos_tutores
+    tu = tables.tutores
+    no = tables.notificaciones
+
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    notifier = TelegramNotifier(token) if token else None
+
+    def notify(decision):
+        tutor = None
+
+        with engine.connect() as conn:
+            tutor = conn.execute(
+                select(
+                    tu.c.tutor_id,
+                    tu.c.tutor_nombre,
+                    tu.c.tutor_telegram_id,
+                    tu.c.tutor_telegram_chat_id,
+                    tu.c.tutor_telegram_vinculado,
+                    tu.c.tutor_activo,
+                )
+                .select_from(
+                    at.join(tu, at.c.tutor_id == tu.c.tutor_id)
+                )
+                .where(
+                    at.c.alumno_id == decision.alumno_id,
+                    at.c.es_tutor_principal.is_(True),
+                )
+            ).mappings().first()
+
+        tutor_id = tutor["tutor_id"] if tutor else None
+        telegram_id = tutor["tutor_telegram_id"] if tutor else None
+        chat_id = tutor["tutor_telegram_chat_id"] if tutor else None
+
+        hora = decision.hora.strftime("%d/%m/%Y %H:%M:%S")
+
+        mensaje = (
+            f"🎓 NexoEscolar\n\n"
+            f"Alumno: {decision.nombre}\n"
+            f"Matrícula: {decision.matricula}\n"
+            f"Movimiento: {decision.tipo.upper()}\n"
+            f"Hora: {hora}\n"
+            f"Acceso: {point_id}"
+        )
+
+        error = None
+        estatus = "error"
+
+        if not tutor:
+            error = "No se encontró un tutor principal para este alumno."
+        elif not tutor["tutor_activo"]:
+            error = "El tutor principal está inactivo."
+        elif not tutor["tutor_telegram_vinculado"] or not chat_id:
+            error = "El tutor principal no tiene Telegram vinculado."
+        elif notifier is None:
+            error = "Falta configurar TELEGRAM_BOT_TOKEN en reader/.env."
+        else:
+            ok, detail = notifier.send(str(chat_id), mensaje)
+
+            if ok:
+                estatus = "enviada"
+            else:
+                error = detail
+
+        with engine.begin() as conn:
+            conn.execute(
+                insert(no).values(
+                    asistencia_id=decision.asistencia_id,
+                    alumno_id=decision.alumno_id,
+                    tutor_id=tutor_id,
+                    tutor_telegram_id=telegram_id,
+                    tutor_telegram_chat_id=chat_id,
+                    notificacion_tipo=decision.tipo,
+                    notificacion_mensaje=mensaje,
+                    notificacion_fechahora=datetime.now().astimezone(),
+                    notificacion_estatus=estatus,
+                    notificacion_error=error,
+                    telegram_message_id=None,
+                )
+            )
+
+        if estatus == "enviada":
+            print(f"[{stamp()}] Telegram enviado al tutor {tutor_id}.")
+        else:
+            print(f"[{stamp()}] Aviso no enviado: {error}")
+
+    return notify
+
+
 def build_processor(args):
-    """Crea el procesador (conexión a PostgreSQL). Importa aquí para no exigir las
-    dependencias a quien solo usa --list / --dry-run."""
+    """Crea el procesador y conecta el aviso automático de Telegram."""
+
     from access_logic import AccessProcessor
     from db import SchemaError, load_tables, make_engine
 
     engine = make_engine()
+
     try:
         tables = load_tables(engine)
+        on_accepted = build_notification_callback(engine, args.point)
+
     except SchemaError as exc:
         sys.exit(f"Error en la base de datos: {exc}")
-    except Exception as exc:  # noqa: BLE001
-        sys.exit(f"No se pudo conectar a la base de datos: {type(exc).__name__}: {exc}")
+    except Exception as exc:
+        sys.exit(
+            f"No se pudo preparar el lector: {type(exc).__name__}: {exc}"
+        )
+
     print(f"Base de datos: {engine.url.render_as_string(hide_password=True)}")
-    return AccessProcessor(engine, tables)
+
+    return AccessProcessor(
+        engine,
+        tables,
+        on_accepted=on_accepted,
+    )
 
 
 def check_db() -> None:

@@ -1,9 +1,10 @@
+
 DB_CONFIG = {
     "host": "localhost",
     "port": 5432,
-    "dbname": "Sistema_Asistencia_Escolar",
+    "dbname": "sistema_control_alumnos",
     "user": "postgres",
-    "password": "0701"
+    "password": "1234"
 }
 
 BOT_USERNAME = "NotificacionesEscolares_bot"
