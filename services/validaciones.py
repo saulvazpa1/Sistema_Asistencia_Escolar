@@ -10,7 +10,8 @@ def validar_nombre(nombre):
     if not nombre:
         return False
 
-    patron = r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$"
+    nombre = " ".join(nombre.split())
+    patron = r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ .'-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$"
     return bool(re.fullmatch(patron, nombre))
 
 
@@ -28,6 +29,8 @@ def validar_correo(correo):
 
     patron = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
     return bool(re.fullmatch(patron, correo))
+
+
 def validar_curp(curp):
     return bool(re.fullmatch(r"[A-Z0-9]{18}", (curp or "").strip().upper()))
 
@@ -39,7 +42,7 @@ def validar_registro(datos):
     matricula = datos.get("matricula", "").strip()
     alumno = " ".join(datos.get("alumno", "").split())
     curp = datos.get("curp", "").strip().upper()
-   
+
     grado = datos.get("grado", "").strip()
     grupo = datos.get("grupo", "").strip().upper()
     tiene_especialidad = datos.get("tiene_especialidad", "").strip()
@@ -50,7 +53,7 @@ def validar_registro(datos):
     correo = datos.get("correo", "").strip()
 
     # Matrícula
-    if not matricula:
+    if not validar_matricula(matricula):
         errores["matricula"] = "Ingresa la matrícula del alumno."
 
     # Alumno
@@ -60,23 +63,21 @@ def validar_registro(datos):
         errores["alumno"] = "Ingresa un nombre válido."
 
     # CURP
-    if not re.fullmatch(r"[A-Z0-9]{18}", curp):
-        errores["curp"] = "La CURP debe contener exactamente 18 caracteres."
+    if not validar_curp(curp):
+        errores["curp"] = "La CURP debe contener exactamente 18 caracteres alfanuméricos."
 
-    # Carrera manual
-   
     # Grado
-    if not grado.isdigit() or not 1 <= int(grado) <= 25:
-        errores["grado"] = "El grado debe ser un número entre 1 y 25."
+    if not grado.isdigit() or not 1 <= int(grado) <= 15:
+        errores["grado"] = "El grado debe ser un número entre 1 y 15."
 
-    # Grupo manual
+    # Grupo
     if not re.fullmatch(r"[A-Z0-9]{1,10}", grupo):
         errores["grupo"] = "Ingresa un grupo válido (máximo 10 caracteres)."
 
     # Especialidad
     if tiene_especialidad == "si":
         if not especialidad or len(especialidad) > 100:
-            errores["especialidad"] = "Ingresa la especialidad."
+            errores["especialidad"] = "Ingresa una especialidad válida (máximo 100 caracteres)."
     elif tiene_especialidad != "no":
         errores["tiene_especialidad"] = "Selecciona una opción."
 
@@ -93,7 +94,7 @@ def validar_registro(datos):
     if not ine:
         errores["ine"] = "Ingresa la clave de elector."
     elif not validar_ine(ine):
-        errores["ine"] = "La clave de elector debe tener 18 caracteres."
+        errores["ine"] = "La clave de elector debe tener 18 caracteres alfanuméricos."
 
     # Teléfono
     if not telefono:
@@ -110,7 +111,6 @@ def validar_registro(datos):
         "matricula": matricula,
         "alumno": alumno,
         "curp": curp,
-   
         "grado": int(grado) if grado.isdigit() else None,
         "grupo": grupo,
         "tiene_especialidad": tiene_especialidad,

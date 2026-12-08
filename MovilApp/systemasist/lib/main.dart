@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -68,6 +69,20 @@ class _NexoEscolarAppState extends State<NexoEscolarApp> {
   }
 
   Future<void> _handleLoggedIn(AuthSession session) async {
+    // Recupera la fotografía guardada para esta matrícula.
+    final savedPhoto = await _storage.loadPhoto(
+      session.student.matricula,
+    );
+
+    // Si existe una foto local, se incorpora a los datos del alumno.
+    if (savedPhoto != null) {
+      session = session.copyWith(
+        student: session.student.copyWith(
+          fotoBase64: savedPhoto,
+        ),
+      );
+    }
+
     await _storage.saveSession(
       session,
     ); // si falla, LoginScreen muestra el error
@@ -83,8 +98,19 @@ class _NexoEscolarAppState extends State<NexoEscolarApp> {
   Future<void> _handlePhotoChanged(Uint8List bytes) async {
     final current = _session;
     if (current == null) return;
-    final updated = current.copyWith(student: current.student.withPhoto(bytes));
+
+    final updated = current.copyWith(
+      student: current.student.withPhoto(bytes),
+    );
+
+    // Guarda la fotografía independientemente de la sesión.
+    await _storage.savePhoto(
+      current.student.matricula,
+      updated.student.fotoBase64!,
+    );
+
     await _storage.saveSession(updated);
+
     if (!mounted) return;
     setState(() => _session = updated);
   }

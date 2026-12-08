@@ -1,79 +1,284 @@
-```html
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acceso administrativo</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f1f5f9;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-        }
 
-        .login {
-            background: white;
-            padding: 35px;
-            border-radius: 12px;
-            width: 320px;
-            box-shadow: 0 4px 15px #0002;
-        }
+    <title>Acceso | BOTSTUDIOS</title>
 
-        h2 {
-            text-align: center;
-            color: #032e66;
-        }
-
-        input, button {
-            box-sizing: border-box;
-            width: 100%;
-            padding: 12px;
-            margin-top: 15px;
-            border-radius: 6px;
-        }
-
-        input {
-            border: 1px solid #ccc;
-        }
-
-        button {
-            background: #032e66;
-            color: white;
-            border: none;
-            cursor: pointer;
-        }
-
-        .error {
-            color: #b91c1c;
-            text-align: center;
-        }
-    </style>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='login.css') }}">
 </head>
+
 <body>
-    <div class="login">
-        <h2>Panel administrativo</h2>
 
-        <form method="POST">
-            <input type="text" name="usuario"
-                   placeholder="Usuario" required>
+    <main class="login-container">
 
-            <input type="password" name="clave"
-                   placeholder="Contraseña" required>
+        <!-- Panel izquierdo: identidad del equipo -->
+        <section class="panel-equipo">
 
-            <button type="submit">Iniciar sesión</button>
-        </form>
+            <div class="marca">
+                <div>
+                    <h2>BOTSTUDIOS</h2>
+                    <span>Sistema de gestión escolar</span>
+                </div>
+            </div>
 
-        {% with mensajes = get_flashed_messages() %}
-            {% for mensaje in mensajes %}
-                <p class="error">{{ mensaje }}</p>
-            {% endfor %}
-        {% endwith %}
+            <div class="contenido-equipo">
+                <span class="etiqueta">PLATAFORMA ADMINISTRATIVA</span>
+
+                <h1>La gestión escolar, conectada en un solo lugar.</h1>
+
+                <p>
+                    Una herramienta diseñada para facilitar el control,
+                    la organización y la comunicación de la comunidad escolar.
+                </p>
+            </div>
+
+            <div class="pie-equipo">
+                <span>Desarrollado por</span>
+                <strong>Equipo de trabajo BOTSTUDIOS</strong>
+            </div>
+
+        </section>
+
+        <!-- Panel derecho: formulario de acceso -->
+        <section class="panel-acceso">
+
+            <div class="formulario-contenido">
+
+                <div class="icono-acceso">
+                    <span>✦</span>
+                </div>
+
+                <span class="subtitulo">BIENVENIDO</span>
+
+                <h2>Iniciar sesión</h2>
+
+                <p class="descripcion">
+                    Ingresa tus datos para acceder al panel administrativo.
+                </p>
+
+                <form method="POST" id="formularioLogin">
+
+                    <!-- Campo de usuario -->
+                    <div class="grupo-campo">
+                        <label for="usuario">Nombre de usuario</label>
+
+                        <div class="campo-input">
+                            <span class="icono-campo">♙</span>
+                            <input
+                                type="text"
+                                id="usuario"
+                                name="usuario"
+                                placeholder="Escribe tu usuario"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Campo de contraseña con botón para mostrarla -->
+                    <div class="grupo-campo">
+                        <label for="clave">Contraseña</label>
+
+                        <div class="campo-input">
+                            <span class="icono-campo">♙</span>
+
+                            <input
+                                type="password"
+                                id="clave"
+                                name="clave"
+                                placeholder="Escribe tu contraseña"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="btn-ojo"
+                                id="mostrarClave"
+                                aria-label="Mostrar contraseña"
+                            >
+                                <svg id="iconoOjo"
+                                     xmlns="http://www.w3.org/2000/svg"
+                                     width="21"
+                                     height="21"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round">
+                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botón para enviar las credenciales -->
+                    <button type="submit" class="btn-ingresar">
+                        Acceder al sistema
+                        <span>→</span>
+                    </button>
+
+                </form>
+
+                <!-- Mensajes de error enviados desde Flask -->
+                {% with mensajes = get_flashed_messages() %}
+                    {% for mensaje in mensajes %}
+                        <p class="error">{{ mensaje }}</p>
+                    {% endfor %}
+                {% endwith %}
+
+                <div class="seguridad">
+                    <span>●</span>
+                    Acceso exclusivo para personal autorizado
+                </div>
+
+            </div>
+
+            <footer class="pie-acceso">
+                © BOTSTUDIOS | Sistema de control escolar
+            </footer>
+
+        </section>
+
+    </main>
+
+    <!-- Pantalla de carga BOTSTUDIOS -->
+    <div id="pantallaCarga" class="pantalla-carga">
+
+        <div class="carga-contenido">
+<circle cx="66" cy="12" r="7" fill="white"
+        style="filter: drop-shadow(0 0 7px white);"/>
+         <div class="robot-carga">
+    <svg class="robot-logo" viewBox="0 0 132 132"
+         xmlns="http://www.w3.org/2000/svg">
+
+        <!-- Antena -->
+        <line x1="66" y1="37" x2="66" y2="20"
+              stroke="black" stroke-width="7"
+              stroke-linecap="round"/>
+        <circle cx="66" cy="12" r="7" fill="black"/>
+
+        <!-- Orejas -->
+        <line x1="19" y1="66" x2="19" y2="87"
+              stroke="black" stroke-width="7"
+              stroke-linecap="round"/>
+        <line x1="113" y1="66" x2="113" y2="87"
+              stroke="black" stroke-width="7"
+              stroke-linecap="round"/>
+
+     
+        <!-- Cabeza: solo contorno negro, interior transparente -->
+<rect x="24" y="37" width="84" height="76"
+      rx="23"
+      fill="none"
+      stroke="black"
+      stroke-width="7"/>
+
+        <!-- Ojos blancos -->
+        <rect class="ojo ojo-izquierdo"
+              x="43" y="69" width="12" height="19"
+              rx="6" fill="white"/>
+        <rect class="ojo ojo-derecho"
+              x="77" y="69" width="12" height="19"
+              rx="6" fill="white"/>
+    </svg>
+</div>
+          
+
+          <div class="wordmark-carga">
+    <span class="bot">bot</span>
+    <span class="studios">studios</span>
+</div>
+
+           <p id="mensajeCarga">Iniciando servicios...</p>
+
+            <div class="barra-carga">
+                <div class="barra-progreso"></div>
+            </div>
+
+            <span class="texto-carga">
+                Preparando tu espacio de trabajo
+            </span>
+
+        </div>
+
     </div>
+
+    <!-- Funcionalidad para mostrar y ocultar la contraseña -->
+    <script>
+        const campoClave = document.getElementById("clave");
+        const botonOjo = document.getElementById("mostrarClave");
+
+        botonOjo.addEventListener("click", function() {
+
+            if (campoClave.type === "password") {
+                campoClave.type = "text";
+                this.setAttribute("aria-label", "Ocultar contraseña");
+            } else {
+                campoClave.type = "password";
+                this.setAttribute("aria-label", "Mostrar contraseña");
+            }
+
+        });
+    </script>
+
+    <!-- Activar pantalla de carga al enviar el formulario -->
+    <script>
+        
+
+// Activar pantalla de carga BOTSTUDIOS
+
+const formulario = document.getElementById("formularioLogin");
+const pantallaCarga = document.getElementById("pantallaCarga");
+const mensajeCarga = document.getElementById("mensajeCarga");
+
+formulario.addEventListener("submit", function(event) {
+
+    if (!formulario.checkValidity()) {
+        return;
+    }
+
+    event.preventDefault();
+
+    pantallaCarga.classList.add("activa");
+
+    const etapas = [
+        "Iniciando servicios del sistema...",
+        "Preparando solicitud de acceso...",
+        "Enviando credenciales de forma segura...",
+        "Verificando conexión con el servidor...",
+        "Validando información de acceso...",
+        "Preparando panel administrativo...",
+        "Acceso procesado correctamente..."
+    ];
+
+    let contador = 0;
+
+    mensajeCarga.textContent = etapas[contador];
+
+    const intervalo = setInterval(function() {
+
+        contador++;
+
+        if (contador < etapas.length) {
+            mensajeCarga.textContent = etapas[contador];
+        }
+
+    }, 1000);
+
+    setTimeout(function() {
+        clearInterval(intervalo);
+        formulario.submit();
+    }, 7000);
+
+});
+
+
+    </script>
+
 </body>
 </html>
-```

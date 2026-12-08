@@ -85,6 +85,24 @@ def _alumno_vigente(estatus, baja_fecha) -> bool:
     return baja_fecha is None and str(estatus or "").strip().lower() in ESTATUS_ACTIVOS
 
 
+def _telegram_vinculado(cursor, alumno_id):
+    cursor.execute("""
+        SELECT EXISTS (
+            SELECT 1
+            FROM alumnos_tutores at
+            INNER JOIN tutores t
+                ON t.tutor_id = at.tutor_id
+            WHERE at.alumno_id = %s
+              AND at.es_tutor_principal = TRUE
+              AND t.tutor_telegram_vinculado = TRUE
+              AND t.tutor_telegram_chat_id IS NOT NULL
+        )
+    """, (alumno_id,))
+
+    return bool(cursor.fetchone()[0])
+
+
+
 def _bearer(cabecera):
     if not cabecera or not cabecera.lower().startswith("bearer "):
         return None
@@ -195,6 +213,8 @@ def login_alumno():
                     r = cursor.fetchone()
                     grupo = r[0] if r else None
 
+                telegram_vinculado = _telegram_vinculado(cursor, alumno_id)
+
         return jsonify({
             "token": token,
             "uid": matricula,
@@ -205,7 +225,7 @@ def login_alumno():
                 "carrera": carrera or especialidad_txt or NO_REGISTRADO,
                 "grupo": grupo or grupo_txt or NO_REGISTRADO,
                 "credencial_activa": vigente,
-                "telegram_vinculado": False,  # siguiente paso: vinculaciones_telegram
+                "telegram_vinculado": telegram_vinculado, # siguiente paso: vinculaciones_telegram
             },
         }), 200
 
@@ -215,40 +235,67 @@ def login_alumno():
 
 
 # --------------------------------------------------------------------- estado
+
 @app_alumnos_api.route("/credencial/estado", methods=["GET"])
 def estado_credencial():
     token = _bearer(request.headers.get("Authorization"))
+
     if token is None:
-        return jsonify({"exito": False, "mensaje": "Sesión no válida."}), 401
+        return jsonify({
+            "exito": False,
+            "mensaje": "Sesión no válida."
+        }), 401
 
     try:
         with ConexionDB.conectar() as conexion:
             with conexion.cursor() as cursor:
                 cursor.execute("""
-                    SELECT c.credencial_activa, c.credencial_fecha_expiracion,
-                           a.baja_fecha, a.alumno_estatus
+                    SELECT
+                        c.credencial_activa,
+                        c.credencial_fecha_expiracion,
+                        a.baja_fecha,
+                        a.alumno_estatus,
+                        a.alumno_id
                     FROM credenciales_digitales c
                     JOIN alumnos a ON a.alumno_id = c.alumno_id
                     WHERE c.credencial_token_hash = %s
                 """, (_sha256(token),))
+
                 fila = cursor.fetchone()
 
-        if fila is None:
-            return jsonify({"exito": False, "mensaje": "Tu sesión ya no es válida."}), 401
+                if fila is None:
+                    return jsonify({
+                        "exito": False,
+                        "mensaje": "Tu sesión ya no es válida."
+                    }), 401
 
-        activa, expira, baja_fecha, estatus = fila
+                activa, expira, baja_fecha, estatus, alumno_id = fila
+
+                # Consultar el estado real de Telegram
+                telegram_vinculado = _telegram_vinculado(
+                    cursor, alumno_id
+                )
+
         if expira is not None:
             if expira.tzinfo is None:
-                expira = expira.astimezone()  # hora local del servidor
+                expira = expira.astimezone()
+
             vigente = expira >= datetime.now(timezone.utc)
         else:
             vigente = True
 
         return jsonify({
-            "activa": bool(activa) and vigente and _alumno_vigente(estatus, baja_fecha),
-            "telegram_vinculado": False,
+            "activa": (
+                bool(activa)
+                and vigente
+                and _alumno_vigente(estatus, baja_fecha)
+            ),
+            "telegram_vinculado": telegram_vinculado
         }), 200
 
     except Exception as error:
         print("ERROR ESTADO CREDENCIAL:", repr(error))
-        return jsonify({"exito": False, "mensaje": "No se pudo consultar el estado."}), 500
+        return jsonify({
+            "exito": False,
+            "mensaje": "No se pudo consultar el estado."
+        }), 500

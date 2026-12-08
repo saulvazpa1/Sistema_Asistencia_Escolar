@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,9 @@ import '../models/auth_session.dart';
 /// - iOS: Keychain (accesible tras el primer desbloqueo, sin migrar a otros equipos).
 ///
 /// Se cifra TODO (token, UID y datos del alumno, que incluyen CURP).
+///
+/// Las fotografías se almacenan por separado, asociadas a la matrícula,
+/// para conservarlas aunque el alumno cierre sesión.
 class SecureStorageService {
   SecureStorageService({FlutterSecureStorage? storage})
       : _storage = storage ??
@@ -26,6 +30,9 @@ class SecureStorageService {
   static const _kToken = 'nexo.token';
   static const _kUid = 'nexo.uid';
   static const _kStudent = 'nexo.student';
+
+  // Prefijo para identificar las fotografías guardadas por matrícula.
+  static const _kPhotoPrefix = 'nexo.photo.';
 
   Future<void> saveSession(AuthSession session) async {
     await Future.wait([
@@ -63,9 +70,34 @@ class SecureStorageService {
     }
   }
 
+  /// Guarda la fotografía del alumno asociada a su matrícula.
+  /// Se almacena en una clave independiente de la sesión.
+  Future<void> savePhoto(String matricula, String base64Photo) async {
+    final key = '$_kPhotoPrefix${matricula.trim().toUpperCase()}';
+
+    await _storage.write(
+      key: key,
+      value: base64Photo,
+    );
+  }
+
+  /// Recupera la fotografía guardada para una matrícula.
+  /// Devuelve `null` si todavía no existe una fotografía.
+  Future<String?> loadPhoto(String matricula) async {
+    final key = '$_kPhotoPrefix${matricula.trim().toUpperCase()}';
+
+    return _storage.read(key: key);
+  }
+
   Future<void> clear() async {
     try {
-      await _storage.deleteAll();
+      // Se eliminan únicamente los datos de la sesión.
+      // Las fotografías permanecen guardadas.
+      await Future.wait([
+        _storage.delete(key: _kToken),
+        _storage.delete(key: _kUid),
+        _storage.delete(key: _kStudent),
+      ]);
     } catch (e) {
       debugPrint('SecureStorageService.clear falló: $e');
     }

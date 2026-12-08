@@ -40,9 +40,9 @@ class AuthService {
     }
 
     return CredentialStatus(
-      activa: json['activa'] as bool? ?? false,
-      telegramVinculado: json['telegramVinculado'] as bool? ?? false,
-    );
+  activa: json['activa'] as bool? ?? false,
+  telegramVinculado: json['telegram_vinculado'] as bool? ?? false,
+);
   }
 
   Future<AuthSession> login({

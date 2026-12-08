@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 abstract final class AppConfig {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:5001/api/app',
+      defaultValue: 'http://127.0.0.1:8000',
   );
 
   static const bool useMock = bool.fromEnvironment(
